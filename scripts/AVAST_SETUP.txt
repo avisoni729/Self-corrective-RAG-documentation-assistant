@@ -1,0 +1,115 @@
+# Antivirus setup for this project (Avast + Windows Defender)
+
+Antivirus often interrupts this RAG project by:
+- Killing long-running `python.exe` / `uvicorn` servers
+- Blocking HTTPS downloads (shows as `CERTIFICATE_VERIFY_FAILED`)
+- Scanning `chroma_db/` and `.venv/` on every write
+
+The app is already configured for **offline embeddings** (`EMBEDDING_BACKEND=offline`) so it avoids model downloads. You still need exclusions for Python + local files.
+
+---
+
+## Avast (your case) — do this first
+
+### Step 1: Add folder exceptions
+
+1. Open **Avast** → **Menu (☰)** → **Settings**
+2. Go to **General** → **Exceptions** (or **Privacy** → **Exceptions** in some versions)
+3. Click **Add Exception**
+4. Add these **folders** (one at a time):
+
+```
+d:\Curser_inst_here\ds_inten
+d:\Curser_inst_here\ds_inten\.venv
+d:\Curser_inst_here\ds_inten\chroma_db
+```
+
+5. Save / confirm each exception
+
+### Step 2: Allow Python processes (Behavior Shield)
+
+1. **Settings** → **Protection** → **Core Shields**
+2. Open **Behavior Shield** → **Settings** (gear icon)
+3. Under **Exclusions**, add:
+
+```
+d:\Curser_inst_here\ds_inten\.venv\Scripts\python.exe
+```
+
+If uvicorn was blocked, also add:
+
+```
+d:\Curser_inst_here\ds_inten\.venv\Scripts\uvicorn.exe
+```
+
+### Step 3: Fix SSL errors from Web Shield (important)
+
+Avast **Web Shield HTTPS scanning** breaks Python HTTPS and causes certificate errors.
+
+**Option A (recommended for dev):** add the project folder to exceptions (Step 1) — often enough.
+
+**Option B (if SSL errors persist):**
+1. **Settings** → **Protection** → **Core Shields**
+2. Click **Web Shield** → **Settings**
+3. Temporarily disable **Enable HTTPS scanning** while developing
+4. Re-enable it when done
+
+### Step 4: Restore blocked files from Virus Chest
+
+If Avast already quarantined something:
+
+1. **Menu** → **Protection** → **Virus Chest**
+2. Look for `python.exe`, files under `.venv`, or `chroma_db`
+3. Select → **Restore and add exception**
+
+### Step 5: Restart
+
+Close Cursor/terminal completely, reopen, then:
+
+```powershell
+cd d:\Curser_inst_here\ds_inten
+.venv\Scripts\uvicorn app.main:app --reload
+```
+
+---
+
+## Windows Defender (optional, if also active)
+
+Run **PowerShell as Administrator**:
+
+```powershell
+cd d:\Curser_inst_here\ds_inten
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\scripts\setup_antivirus_exclusions.ps1
+```
+
+Or manually: **Windows Security** → **Virus & threat protection** → **Manage settings** → **Exclusions** → add the same three folders.
+
+---
+
+## Verify it works
+
+```powershell
+cd d:\Curser_inst_here\ds_inten
+
+# Should finish in seconds, no SSL errors
+.venv\Scripts\python scripts\ingest_corpus.py
+
+# Should stay running (not killed by Avast)
+.venv\Scripts\uvicorn app.main:app --reload
+```
+
+Open: http://127.0.0.1:8000/docs
+
+---
+
+## Keep these settings in `.env`
+
+```env
+EMBEDDING_BACKEND=offline
+ANONYMIZED_TELEMETRY=false
+CHROMA_TELEMETRY=false
+GOOGLE_API_KEY=your_actual_key
+```
+
+Only `/query` needs internet (Gemini API). Ingestion and retrieval run fully local.

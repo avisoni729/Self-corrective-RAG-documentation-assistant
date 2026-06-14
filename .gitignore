@@ -1,0 +1,15 @@
+.env
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+chroma_db/
+.pytest_cache/
+.mypy_cache/
+data/feedback.jsonl
+data/uploads/
+
+# Confidential assignment brief — do not publish
+*.pdf
